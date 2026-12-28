@@ -27,7 +27,7 @@ public class AnimationCreator : MonoBehaviour
         }
     }
 
-    private static void CreateAnimation(GameObject obj, bool hide)
+    public static void CreateAnimation(GameObject obj, bool hide)
     {
         if (obj == null)
         {

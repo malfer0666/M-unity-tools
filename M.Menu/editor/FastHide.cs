@@ -4,7 +4,7 @@ using UnityEngine;
 public static class ActivationShortcuts
 {
     [MenuItem("GameObject/Toggle Active &a")]
-    private static void ToggleActivationSelection()
+    public static void ToggleActivationSelection()
     {
         GameObject[] selectedObjects = Selection.gameObjects;
         if (selectedObjects == null || selectedObjects.Length == 0)

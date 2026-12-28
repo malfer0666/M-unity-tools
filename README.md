@@ -6,22 +6,51 @@ Los scripts deben colocarse dentro de una carpeta llamada `Editor` de un proyect
 
 ## Herramientas incluidas
 
+### Tools Hub
+
+**Archivo:** `M.Menu 4.1/editor/MUnityToolsHub.cs`
+
+Ventana principal organizada con:
+
+- Categorías para Animación, Parámetros, Editor y Ayuda.
+- Búsqueda por nombre, descripción, atajo o ruta de menú.
+- Tarjetas con acción directa, atajo y ubicación del menú.
+- Entradas jerárquicas en `M Unity Tools`.
+
+**Menus:**
+
+- `M <3 Menu/Tools Hub`
+- `M Unity Tools/Principal`
+- `M Unity Tools/Animación`
+- `M Unity Tools/Parámetros`
+- `M Unity Tools/Editor`
+- `M Unity Tools/Ayuda`
+- `M Unity Tools/Bool Creators`
+- `M Unity Tools/Ints Creator`
+
 ### Main Menu Creation
 
 **Archivo:** `M.Menu 4.1/editor/menu brigido.cs`
 
-Ventana principal para crear animaciones, parámetros y layers automáticamente.
+Ventana guiada en tres pasos: recursos, objetos y opciones.
 
 Funciones principales:
 
-- Asigna animaciones existentes a los estados del Animator Controller.
-- Crea un parámetro Bool y un layer por cada objeto seleccionado.
+- Permite seleccionar el Animator Controller y el asset VRC Expression Parameters.
+- Captura y administra los objetos desde una lista separada.
+- Permite elegir qué se debe crear: clips, parámetros Bool, layers o asignaciones.
+- Crea un parámetro Bool y un layer por cada objeto seleccionado en el Animator.
+- Puede crear parámetros Bool adicionales en VRCExpressionParameters.
+- Evita duplicar parámetros que ya existen.
 - Cada layer incluye estados `On` y `Off`.
 - Genera animaciones que activan o desactivan objetos.
-- Permite agregar y quitar objetos seleccionados de una lista.
-- Captura nombres de objetos y los crea como parámetros de expresiones de VRChat.
+- Asigna clips existentes a los estados automáticamente cuando se solicita.
 
-**Menu:** `M <3 Menu/Main Menu Creation`
+**Menus:**
+
+- `M <3 Menu/Bool Creators/Main Menu Creation`
+- `M <3 Menu/Main Menu Creation`
+- `M Unity Tools/Bool Creators/Main Menu Creation`
 
 ### Parameters Generator
 
@@ -37,24 +66,34 @@ Funciones principales:
 - Evita duplicar parámetros con el mismo nombre.
 - Guarda los cambios en el asset.
 
-**Menu:** `M <3 Menu/Parameters Generator`
+**Menus:**
 
-### iNTS Creator
+- `M <3 Menu/Bool Creators/Parameters Generator`
+- `M <3 Menu/Parameters Generator`
+- `M Unity Tools/Bool Creators/Parameters Generator`
+
+### Ints Creator
 
 **Archivo:** `M.Menu 4.1/editor/ints_creator.cs`
 
-Herramienta para administrar estados numerados en un Animator Controller.
+Herramienta guiada para crear estados numerados controlados por parámetros Int.
 
 Funciones principales:
 
-- Permite seleccionar una layer y editar sus estados.
-- Detecta automáticamente parámetros Int usados por las transiciones.
-- Crea estados numerados sin reutilizar números existentes.
+- Permite seleccionar el Animator Controller y la layer.
+- Permite escribir un parámetro Int o reutilizar uno existente.
+- Detecta automáticamente parámetros Int usados en la layer.
+- Crea estados numerados sin reutilizar valores existentes.
 - Vincula estados mediante condiciones `Equals` y `NotEqual`.
 - Permite reemplazar las animaciones asociadas a cada estado.
 - Puede asignar el nombre de la animación al estado correspondiente.
+- Valida nombres incompatibles y recursos faltantes.
 
-**Menu:** `M <3 Menu/iNTS Creator`
+**Menus:**
+
+- `M <3 Menu/Ints Creator/iNTS Creator`
+- `M <3 Menu/iNTS Creator`
+- `M Unity Tools/Ints Creator/iNTS Creator`
 
 ### FX To Menu Parameter
 

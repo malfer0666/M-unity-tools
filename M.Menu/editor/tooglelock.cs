@@ -3,7 +3,7 @@
 public static class InspectorLock
 {
     [MenuItem("Edit/Block Inspector %e")]
-    private static void ToggleInspectorLock()
+    public static void ToggleInspectorLock()
     {
         ActiveEditorTracker.sharedTracker.isLocked = !ActiveEditorTracker.sharedTracker.isLocked;
     }

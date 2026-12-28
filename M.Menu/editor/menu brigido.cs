@@ -44,6 +44,16 @@ public class AnimationMenu : EditorWindow
 {
     private string animationFolderPath = "Assets/Animations";
     private AnimatorController animatorController;
+    private VRCExpressionParameters expressionParameters;
+    private bool createExpressionParameters = true;
+    private bool createAnimations = true;
+    private bool createLayers = true;
+    private bool assignAnimations = true;
+    private Vector2 scrollPosition;
+
+    private const string SelectedControllerKey = "SelectedAnimatorController";
+    private const string SelectedExpressionParametersKey = "SelectedExpressionParameters";
+
     private void AgregarObjetosSeleccionados()
     {
         GameObject[] selection = Selection.gameObjects;
@@ -53,16 +63,14 @@ public class AnimationMenu : EditorWindow
             ObjectManager.AgregarObjeto(obj);
         }
     }
-    
-    private List<GameObject> selectedObjects = new List<GameObject>();
-    private Vector2 scrollPosition;
-
-    private const string SelectedControllerKey = "SelectedAnimatorController";
 
     [MenuItem("M <3 Menu/Main Menu Creation")]
-    static void Init()
+    [MenuItem("M <3 Menu/Bool Creators/Main Menu Creation", false, 301)]
+    [MenuItem("M Unity Tools/Bool Creators/Main Menu Creation", false, 301)]
+    public static void Init()
     {
-        GetWindow<AnimationMenu>("Main Menu Creation");
+        AnimationMenu window = GetWindow<AnimationMenu>("Main Menu Creation");
+        window.minSize = new Vector2(460f, 520f);
     }
 
     private void OnEnable()
@@ -72,6 +80,12 @@ public class AnimationMenu : EditorWindow
         if (!string.IsNullOrEmpty(controllerPath))
         {
             animatorController = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+        }
+
+        string expressionParametersPath = EditorPrefs.GetString(SelectedExpressionParametersKey);
+        if (!string.IsNullOrEmpty(expressionParametersPath))
+        {
+            expressionParameters = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(expressionParametersPath);
         }
     }
 
@@ -83,90 +97,200 @@ public class AnimationMenu : EditorWindow
             string controllerPath = AssetDatabase.GetAssetPath(animatorController);
             EditorPrefs.SetString(SelectedControllerKey, controllerPath);
         }
+
+        if (expressionParameters != null)
+        {
+            string expressionParametersPath = AssetDatabase.GetAssetPath(expressionParameters);
+            EditorPrefs.SetString(SelectedExpressionParametersKey, expressionParametersPath);
+        }
     }
 
     public void OnGUI()
     {
-        GUILayout.Label("Animation Menu", EditorStyles.boldLabel);
+        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
 
-        AnimatorController newController = EditorGUILayout.ObjectField("Animator Controller", animatorController, typeof(AnimatorController), false) as AnimatorController;
+        GUILayout.Label("Main Menu Creation", EditorStyles.boldLabel);
+        EditorGUILayout.HelpBox(
+            "Selecciona los objetos, el Animator Controller y los elementos que quieres generar.",
+            MessageType.Info);
 
-        if (newController != animatorController)
-        {
-            animatorController = newController;
-        }
-        if (GUILayout.Button("Asignar animaciones automáticamente"))
-        {
-            AutoAssignAnimations();
-        }
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("1. Recursos", EditorStyles.boldLabel);
 
+        animatorController = EditorGUILayout.ObjectField(
+            "Animator Controller",
+            animatorController,
+            typeof(AnimatorController),
+            false) as AnimatorController;
 
-        if (GUILayout.Button("Crear parámetros y layers"))
-        {
-            CreateLayers(selectedObjects);
-        }
-        if (GUILayout.Button("Parametros Menu"))
-        {
-            ParametersGenerator();
-        }
-        GUILayout.Space(10);
-        if (GUILayout.Button("Crear Todo Y Asignar"))
-        {
-            CreateAnimations(selectedObjects, true);
-            CreateAnimations(selectedObjects, false);
-            CreateLayers(selectedObjects);
-            AutoAssignAnimations();
-        }
+        expressionParameters = EditorGUILayout.ObjectField(
+            "VRC Expression Parameters",
+            expressionParameters,
+            typeof(VRCExpressionParameters),
+            false) as VRCExpressionParameters;
 
-        GUILayout.Space(10);
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space(6f);
 
-        GUILayout.Label("Selected Objects:", EditorStyles.boldLabel);
-
-    if (GUILayout.Button("Add Selected Objects"))
-    {
-        AgregarObjetosSeleccionados();
-    }
-   
-
-    if (GUILayout.Button("Remove All"))
-    {
-        ObjectManager.selectedObjects.Clear();
-    }
-
-    scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
-
-    for (int i = ObjectManager.selectedObjects.Count - 1; i >= 0; i--)
-    {
-        GameObject obj = ObjectManager.selectedObjects[i];
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("2. Objetos", EditorStyles.boldLabel);
 
         EditorGUILayout.BeginHorizontal();
-        EditorGUILayout.ObjectField(obj, typeof(GameObject), true);
-
-        if (GUILayout.Button("Remove", GUILayout.Width(80)))
+        if (GUILayout.Button("Agregar selección"))
         {
-            ObjectManager.selectedObjects.RemoveAt(i);
+            AgregarObjetosSeleccionados();
+        }
+        if (GUILayout.Button("Limpiar lista"))
+        {
+            ObjectManager.selectedObjects.Clear();
+        }
+        EditorGUILayout.EndHorizontal();
+
+        ObjectManager.selectedObjects.RemoveAll(obj => obj == null);
+        if (ObjectManager.selectedObjects.Count == 0)
+        {
+            EditorGUILayout.HelpBox("No hay objetos en la lista.", MessageType.Warning);
+        }
+        else
+        {
+            for (int i = ObjectManager.selectedObjects.Count - 1; i >= 0; i--)
+            {
+                GameObject obj = ObjectManager.selectedObjects[i];
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.ObjectField(obj, typeof(GameObject), true);
+                if (GUILayout.Button("Quitar", GUILayout.Width(70f)))
+                {
+                    ObjectManager.selectedObjects.RemoveAt(i);
+                }
+                EditorGUILayout.EndHorizontal();
+            }
         }
 
-        EditorGUILayout.EndHorizontal();
-    }
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space(6f);
 
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("3. Opciones", EditorStyles.boldLabel);
+        createAnimations = EditorGUILayout.ToggleLeft("Crear clips On y Off", createAnimations);
+        createLayers = EditorGUILayout.ToggleLeft("Crear parámetros Bool y layers en el Animator", createLayers);
+        assignAnimations = EditorGUILayout.ToggleLeft("Asignar clips a los estados automáticamente", assignAnimations);
+        createExpressionParameters = EditorGUILayout.ToggleLeft("Crear parámetros Bool en VRCExpressionParameters", createExpressionParameters);
+
+        EditorGUILayout.HelpBox(
+            createExpressionParameters
+                ? "Se requiere el asset VRC Expression Parameters."
+                : "Solo se generará contenido para el Animator Controller.",
+            createExpressionParameters ? MessageType.Info : MessageType.None);
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space(8f);
+
+        GUI.enabled = ObjectManager.selectedObjects.Count > 0;
+        if (GUILayout.Button("Crear configuración seleccionada", GUILayout.Height(36f)))
+        {
+            CreateSelectedConfiguration();
+        }
+        GUI.enabled = true;
 
         EditorGUILayout.EndScrollView();
-
-        if (GUILayout.Button("Create On Animations"))
-        {
-            CreateAnimations(selectedObjects, true);
-        }
-
-        if (GUILayout.Button("Create Off Animations"))
-        {
-            CreateAnimations(selectedObjects, false);
-        }
     }
 
-    void ParametersGenerator()
+    void CreateSelectedConfiguration()
     {
-        GetWindow<ParametersGenerator>("ParametersGenerator");
+        ObjectManager.selectedObjects.RemoveAll(obj => obj == null);
+        if (ObjectManager.selectedObjects.Count == 0)
+        {
+            EditorUtility.DisplayDialog(
+                "Main Menu Creation",
+                "Agrega al menos un objeto a la lista.",
+                "Aceptar");
+            return;
+        }
+
+        bool needsAnimatorController =
+            createAnimations || createLayers || assignAnimations;
+        if (needsAnimatorController && animatorController == null)
+        {
+            EditorUtility.DisplayDialog(
+                "Main Menu Creation",
+                "Selecciona un Animator Controller para las opciones del Animator.",
+                "Aceptar");
+            return;
+        }
+
+        if (createExpressionParameters && expressionParameters == null)
+        {
+            EditorUtility.DisplayDialog(
+                "Main Menu Creation",
+                "Selecciona un asset VRC Expression Parameters o desmarca la opción.",
+                "Aceptar");
+            return;
+        }
+
+        if (createAnimations)
+        {
+            CreateAnimations(ObjectManager.selectedObjects, true);
+            CreateAnimations(ObjectManager.selectedObjects, false);
+        }
+
+        if (createLayers)
+        {
+            CreateLayers(ObjectManager.selectedObjects);
+        }
+
+        if (assignAnimations)
+        {
+            AutoAssignAnimations();
+        }
+
+        if (createExpressionParameters)
+        {
+            int created = 0;
+            foreach (GameObject obj in ObjectManager.selectedObjects)
+            {
+                if (obj != null && AddExpressionParameter(expressionParameters, obj.name))
+                {
+                    created++;
+                }
+            }
+
+            EditorUtility.SetDirty(expressionParameters);
+            AssetDatabase.SaveAssets();
+            Debug.LogFormat(
+                "[M Unity Tools] Se crearon {0} parámetros VRC nuevos.",
+                created);
+        }
+
+        EditorUtility.DisplayDialog(
+            "Main Menu Creation",
+            "Configuración creada correctamente.",
+            "Aceptar");
+        AssetDatabase.Refresh();
+    }
+
+    private bool AddExpressionParameter(VRCExpressionParameters target, string name)
+    {
+        if (target == null || string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        if (target.parameters != null &&
+            target.parameters.Any(parameter => parameter.name == name))
+        {
+            return false;
+        }
+
+        VRCExpressionParameters.Parameter[] parameters =
+            target.parameters ?? new VRCExpressionParameters.Parameter[0];
+        Array.Resize(ref parameters, parameters.Length + 1);
+        parameters[parameters.Length - 1] = new VRCExpressionParameters.Parameter
+        {
+            name = name,
+            valueType = VRCExpressionParameters.ValueType.Bool,
+            defaultValue = 0
+        };
+        target.parameters = parameters;
+        return true;
     }
 
     void AutoAssignAnimations()
@@ -353,20 +477,33 @@ public class ParametersGenerator : EditorWindow
     private const string ChangeParametersKey = "SelectedChangeParameters";
 
     [MenuItem("M <3 Menu/Parameters Generator")]
+    [MenuItem("M <3 Menu/Bool Creators/Parameters Generator", false, 302)]
+    [MenuItem("M Unity Tools/Bool Creators/Parameters Generator", false, 302)]
     public static void ShowWindow()
     {
-        GetWindow<ParametersGenerator>("Parameters Generator");
+        ParametersGenerator window = GetWindow<ParametersGenerator>("Parameters Generator");
+        window.minSize = new Vector2(420f, 480f);
     }
 
     private void OnGUI()
     {
-        // Cargar la selección anterior de Change_Parameters desde las preferencias del Editor
         string selectedParametersPath = EditorPrefs.GetString(ChangeParametersKey);
-        Change_Parameters = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(selectedParametersPath);
+        if (Change_Parameters == null && !string.IsNullOrEmpty(selectedParametersPath))
+        {
+            Change_Parameters = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(selectedParametersPath);
+        }
 
-        Change_Parameters = EditorGUILayout.ObjectField("Expression Parameters", Change_Parameters, typeof(VRCExpressionParameters), true) as VRCExpressionParameters;
+        GUILayout.Label("Generador de parámetros VRC", EditorStyles.boldLabel);
+        EditorGUILayout.HelpBox(
+            "Captura los GameObjects seleccionados y crea parámetros Bool con el nombre de cada uno.",
+            MessageType.Info);
 
-        // Guardar la selección actual de Change_Parameters en las preferencias del Editor
+        Change_Parameters = EditorGUILayout.ObjectField(
+            "VRC Expression Parameters",
+            Change_Parameters,
+            typeof(VRCExpressionParameters),
+            false) as VRCExpressionParameters;
+
         if (Change_Parameters != null)
         {
             string selectedExpressionParametersPath = AssetDatabase.GetAssetPath(Change_Parameters);
@@ -375,18 +512,31 @@ public class ParametersGenerator : EditorWindow
 
         if (Change_Parameters == null)
         {
-            EditorGUILayout.HelpBox("Expression Parameters not found. Please select or create one in the Avatar Descriptor.", MessageType.Error);
+            EditorGUILayout.HelpBox(
+                "Selecciona un asset VRC Expression Parameters.",
+                MessageType.Error);
             return;
         }
 
-        if (GUILayout.Button("Capture Object Names"))
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("1. Objetos capturados", EditorStyles.boldLabel);
+        if (GUILayout.Button("Agregar selección de la jerarquía"))
         {
             CaptureObjectNames();
         }
 
-        EditorGUILayout.Space();
-
-        GUILayout.Label("Object Names Captured:");
+        EditorGUILayout.BeginHorizontal();
+        GUILayout.Label(
+            ObjectManager.selectedObjects.Count == 1
+                ? "1 objeto"
+                : ObjectManager.selectedObjects.Count + " objetos",
+            EditorStyles.miniBoldLabel);
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Limpiar", GUILayout.Width(70f)))
+        {
+            ObjectManager.selectedObjects.Clear();
+        }
+        EditorGUILayout.EndHorizontal();
 
         for (int i = ObjectManager.selectedObjects.Count - 1; i >= 0; i--)
         {
@@ -395,20 +545,28 @@ public class ParametersGenerator : EditorWindow
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.ObjectField(obj, typeof(GameObject), true);
 
-            if (GUILayout.Button("Remove", GUILayout.Width(80)))
+            bool duplicate = HasParameter(Change_Parameters, obj.name);
+            EditorGUILayout.LabelField(
+                duplicate ? "Ya existe" : "Se creará",
+                GUILayout.Width(70f));
+
+            if (GUILayout.Button("Quitar", GUILayout.Width(70f)))
             {
                 ObjectManager.selectedObjects.RemoveAt(i);
             }
 
             EditorGUILayout.EndHorizontal();
         }
+        EditorGUILayout.EndVertical();
 
         EditorGUILayout.Space();
 
-        if (GUILayout.Button("Create Parameters from Captured Names"))
+        GUI.enabled = ObjectManager.selectedObjects.Count > 0;
+        if (GUILayout.Button("Crear parámetros Bool", GUILayout.Height(36f)))
         {
             CreateParametersFromCapturedNames();
         }
+        GUI.enabled = true;
     }
 
     public void CaptureObjectNames()
@@ -429,10 +587,40 @@ public class ParametersGenerator : EditorWindow
 
     public void CreateParametersFromCapturedNames()
     {
+        if (Change_Parameters == null)
+        {
+            EditorUtility.DisplayDialog(
+                "Generador de parámetros",
+                "Selecciona un asset VRC Expression Parameters.",
+                "Aceptar");
+            return;
+        }
+
+        int created = 0;
         foreach (var obj in ObjectManager.selectedObjects)
         {
-            AddExpressionParameter(Change_Parameters, obj.name);
+            if (obj != null &&
+                AddExpressionParameter(Change_Parameters, obj.name) != null)
+            {
+                created++;
+            }
         }
+
+        EditorUtility.SetDirty(Change_Parameters);
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog(
+            "Generador de parámetros",
+            created == 1
+                ? "Se creó 1 parámetro Bool."
+                : "Se crearon " + created + " parámetros Bool.",
+            "Aceptar");
+    }
+
+    private bool HasParameter(VRCExpressionParameters target, string name)
+    {
+        return target != null &&
+            target.parameters != null &&
+            target.parameters.Any(parameter => parameter.name == name);
     }
 
     public VRCExpressionParameters.Parameter AddExpressionParameter(VRCExpressionParameters target, string name)
@@ -449,12 +637,14 @@ public class ParametersGenerator : EditorWindow
             return null;
         }
 
-        foreach (var param in target.parameters)
+        if (target.parameters != null)
         {
-            if (param.name == name)
+            foreach (var param in target.parameters)
             {
-                Debug.LogError("Parameter with name " + name + " already exists.");
-                return param;
+                if (param.name == name)
+                {
+                    return null;
+                }
             }
         }
 
@@ -465,7 +655,10 @@ public class ParametersGenerator : EditorWindow
             defaultValue = 0
         };
 
-        List<VRCExpressionParameters.Parameter> newParams = new List<VRCExpressionParameters.Parameter>(target.parameters);
+        List<VRCExpressionParameters.Parameter> newParams =
+            target.parameters == null
+                ? new List<VRCExpressionParameters.Parameter>()
+                : new List<VRCExpressionParameters.Parameter>(target.parameters);
         newParams.Add(newParam);
         target.parameters = newParams.ToArray();
 

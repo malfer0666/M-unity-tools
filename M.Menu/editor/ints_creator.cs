@@ -1,339 +1,480 @@
-using UnityEngine;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
-using System.Collections.Generic;
-using System.Linq;
+using UnityEngine;
 
 public class AnimatorControllerInspectorWindow : EditorWindow
 {
     private AnimatorController animatorController;
     private int selectedLayerIndex;
-    private string parameterName = ""; // Puedes ajustar el nombre del parámetro según tus necesidades
+    private string parameterName = "";
+    private Vector2 scrollPosition;
 
-    private Dictionary<string, AnimationClip> estadoAnimaciones = new Dictionary<string, AnimationClip>();
+    private const string SelectedControllerKey = "IntsCreator.SelectedAnimatorController";
+    private const string SelectedParameterKey = "IntsCreator.SelectedParameter";
 
-    [MenuItem("M <3 Menu/iNTS Creator")]
+    [MenuItem("M <3 Menu/Ints Creator/iNTS Creator", false, 200)]
+    [MenuItem("M <3 Menu/iNTS Creator", false, 201)]
+    [MenuItem("M Unity Tools/Ints Creator/iNTS Creator", false, 201)]
     public static void ShowWindow()
     {
-        GetWindow<AnimatorControllerInspectorWindow>("iNTS Creator");
+        AnimatorControllerInspectorWindow window =
+            GetWindow<AnimatorControllerInspectorWindow>("Ints Creator");
+        window.minSize = new Vector2(480f, 560f);
+    }
+
+    private void OnEnable()
+    {
+        string controllerPath = EditorPrefs.GetString(SelectedControllerKey);
+        if (!string.IsNullOrEmpty(controllerPath))
+        {
+            animatorController =
+                AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+        }
+
+        parameterName = EditorPrefs.GetString(SelectedParameterKey);
+    }
+
+    private void OnDisable()
+    {
+        if (animatorController != null)
+        {
+            EditorPrefs.SetString(
+                SelectedControllerKey,
+                AssetDatabase.GetAssetPath(animatorController));
+        }
+
+        EditorPrefs.SetString(SelectedParameterKey, parameterName);
     }
 
     private void OnGUI()
     {
-        GUILayout.Label("States in Animator Controller:");
+        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
 
-        animatorController = EditorGUILayout.ObjectField("Animator Controller", animatorController, typeof(AnimatorController), false) as AnimatorController;
+        GUILayout.Label("Ints Creator", EditorStyles.boldLabel);
+        EditorGUILayout.HelpBox(
+            "Crea estados numerados controlados por un parámetro Int.",
+            MessageType.Info);
 
-        if (animatorController != null)
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("1. Recursos", EditorStyles.boldLabel);
+
+        AnimatorController newController = EditorGUILayout.ObjectField(
+            "Animator Controller",
+            animatorController,
+            typeof(AnimatorController),
+            false) as AnimatorController;
+
+        if (newController != animatorController)
         {
-            // Allow editing the parameter name
-            EditorGUILayout.Space();
-            parameterName = EditorGUILayout.TextField("Nombre del Parámetro", parameterName);
+            animatorController = newController;
+            selectedLayerIndex = 0;
+            DetectParameterFromSelectedLayer();
+        }
 
-            // Get layer names
-            string[] layerNames = new string[animatorController.layers.Length];
-            for (int i = 0; i < animatorController.layers.Length; i++)
+        if (animatorController == null)
+        {
+            EditorGUILayout.HelpBox(
+                "Selecciona un Animator Controller.",
+                MessageType.Warning);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndScrollView();
+            return;
+        }
+
+        if (animatorController.layers.Length == 0)
+        {
+            EditorGUILayout.HelpBox(
+                "El Animator Controller no tiene layers.",
+                MessageType.Warning);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndScrollView();
+            return;
+        }
+
+        string[] layerNames = new string[animatorController.layers.Length];
+        for (int i = 0; i < animatorController.layers.Length; i++)
+        {
+            layerNames[i] = animatorController.layers[i].name;
+        }
+
+        selectedLayerIndex = Mathf.Clamp(
+            selectedLayerIndex,
+            0,
+            layerNames.Length - 1);
+
+        int previousLayer = selectedLayerIndex;
+        selectedLayerIndex = EditorGUILayout.Popup(
+            "Layer",
+            selectedLayerIndex,
+            layerNames);
+
+        if (previousLayer != selectedLayerIndex)
+        {
+            DetectParameterFromSelectedLayer();
+        }
+
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space(6f);
+
+        AnimatorControllerLayer selectedLayer =
+            animatorController.layers[selectedLayerIndex];
+
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("2. Parámetro Int", EditorStyles.boldLabel);
+
+        parameterName = EditorGUILayout.TextField(
+            "Nombre del parámetro",
+            parameterName);
+
+        string[] intParameters = GetIntParameterNames();
+        if (intParameters.Length > 0)
+        {
+            int parameterIndex = System.Array.IndexOf(
+                intParameters,
+                parameterName);
+
+            int newParameterIndex = EditorGUILayout.Popup(
+                "Parámetros Int existentes",
+                parameterIndex < 0 ? 0 : parameterIndex,
+                intParameters);
+
+            if (parameterIndex != newParameterIndex)
             {
-                layerNames[i] = animatorController.layers[i].name;
+                parameterName = intParameters[newParameterIndex];
             }
+        }
 
-            // Allow selecting the layer
-            int prevSelectedLayerIndex = selectedLayerIndex;
-            selectedLayerIndex = EditorGUILayout.Popup("Seleccionar Layer", selectedLayerIndex, layerNames);
-
-            // Call DetectarYAsignarParametro if the layer selection changes
-            if (prevSelectedLayerIndex != selectedLayerIndex)
+        AnimatorControllerParameter existingParameter =
+            GetParameter(parameterName);
+        if (!string.IsNullOrWhiteSpace(parameterName))
+        {
+            if (existingParameter != null &&
+                existingParameter.type !=
+                    AnimatorControllerParameterType.Int)
             {
-                AnimatorControllerLayer selectedLayer = animatorController.layers[selectedLayerIndex];
-                AnimatorStateMachine stateMachine = selectedLayer.stateMachine;
-
-                if (stateMachine != null)
-                {
-                    DetectarYAsignarParametro(stateMachine);
-                }
+                EditorGUILayout.HelpBox(
+                    "Ya existe un parámetro con ese nombre, pero no es Int.",
+                    MessageType.Error);
             }
-
-            // Buttons to call functions
-            EditorGUILayout.Space();
-            if (GUILayout.Button("Crear Siguiente Estado Numerado"))
+            else
             {
-                CrearSiguienteEstadoNumerado();
+                EditorGUILayout.HelpBox(
+                    existingParameter == null
+                        ? "El parámetro Int se creará junto con el siguiente estado."
+                        : "El parámetro Int ya existe y será reutilizado.",
+                    MessageType.Info);
             }
+        }
 
-            EditorGUILayout.Space();
-            if (GUILayout.Button("Asignar Nombres a los Estados"))
-            {
-                AsignarNombreAlEstado();
-            }
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space(6f);
 
-            // Display states for the selected layer
-            if (selectedLayerIndex >= 0 && selectedLayerIndex < animatorController.layers.Length)
-            {
-                AnimatorControllerLayer selectedLayer = animatorController.layers[selectedLayerIndex];
-                AnimatorStateMachine stateMachine = selectedLayer.stateMachine;
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        GUILayout.Label("3. Estados numerados", EditorStyles.boldLabel);
 
-                if (stateMachine != null)
-                {
-                    GUILayout.Label($"States in Layer: {selectedLayer.name}");
-
-                    // Populate estadoAnimaciones dictionary for the selected layer
-                    estadoAnimaciones.Clear();
-                    foreach (ChildAnimatorState state in stateMachine.states)
-                    {
-                        estadoAnimaciones[state.state.name] = state.state.motion as AnimationClip;
-                    }
-
-                    foreach (ChildAnimatorState state in stateMachine.states)
-                    {
-                        EditorGUILayout.BeginHorizontal();
-                        GUILayout.Label("State: " + state.state.name);
-
-                        GUILayout.BeginHorizontal(GUILayout.MaxWidth(300f));
-                        AnimationClip selectedAnimation = EditorGUILayout.ObjectField("", state.state.motion, typeof(AnimationClip), false) as AnimationClip;
-                        GUILayout.EndHorizontal();
-
-                        if (selectedAnimation != state.state.motion)
-                        {
-                            state.state.motion = selectedAnimation;
-                            EditorUtility.SetDirty(animatorController);
-                        }
-
-                        EditorGUILayout.EndHorizontal();
-                    }
-                }
-            }
+        if (selectedLayer.stateMachine == null)
+        {
+            EditorGUILayout.HelpBox(
+                "El Layer seleccionado no tiene una State Machine.",
+                MessageType.Error);
         }
         else
         {
-            GUILayout.Label("Please select an Animator Controller.");
+            AnimatorStateMachine stateMachine =
+                selectedLayer.stateMachine;
+            int nextNumber = GetNextAvailableNumber(stateMachine);
+
+            EditorGUILayout.LabelField(
+                "Siguiente estado",
+                nextNumber.ToString(),
+                EditorStyles.boldLabel);
+
+            GUI.enabled =
+                !string.IsNullOrWhiteSpace(parameterName) &&
+                CanUseParameter(parameterName);
+            if (GUILayout.Button(
+                    "Crear estado " + nextNumber,
+                    GUILayout.Height(32f)))
+            {
+                CreateNumberedState(nextNumber);
+            }
+            GUI.enabled = true;
+
+            EditorGUILayout.Space(4f);
+
+            if (GUILayout.Button("Usar nombres de las animaciones"))
+            {
+                AssignAnimationNamesToStates(stateMachine);
+            }
+
+            EditorGUILayout.Space(4f);
+            EditorGUILayout.LabelField(
+                "Estados del Layer",
+                EditorStyles.boldLabel);
+
+            foreach (ChildAnimatorState state in stateMachine.states)
+            {
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.LabelField(
+                    state.state.name,
+                    GUILayout.MinWidth(100f));
+
+                AnimationClip selectedAnimation =
+                    EditorGUILayout.ObjectField(
+                        state.state.motion,
+                        typeof(AnimationClip),
+                        false,
+                        GUILayout.MinWidth(180f)) as AnimationClip;
+
+                if (selectedAnimation != state.state.motion)
+                {
+                    state.state.motion = selectedAnimation;
+                    EditorUtility.SetDirty(animatorController);
+                }
+
+                EditorGUILayout.EndHorizontal();
+            }
         }
+
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.EndScrollView();
     }
 
-
-    private void AsignarNombreAlEstado()
+    private string[] GetIntParameterNames()
     {
         if (animatorController == null)
         {
-            Debug.LogError("Selecciona un Animator Controller.");
-            return;
+            return new string[0];
         }
 
-        if (selectedLayerIndex < 0 || selectedLayerIndex >= animatorController.layers.Length)
+        List<string> names = new List<string>();
+        foreach (AnimatorControllerParameter parameter
+                 in animatorController.parameters)
         {
-            Debug.LogError("Selecciona un Layer válido.");
+            if (parameter.type == AnimatorControllerParameterType.Int)
+            {
+                names.Add(parameter.name);
+            }
+        }
+
+        return names.ToArray();
+    }
+
+    private AnimatorControllerParameter GetParameter(string name)
+    {
+        if (animatorController == null ||
+            string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        foreach (AnimatorControllerParameter parameter
+                 in animatorController.parameters)
+        {
+            if (parameter.name == name)
+            {
+                return parameter;
+            }
+        }
+
+        return null;
+    }
+
+    private bool CanUseParameter(string name)
+    {
+        AnimatorControllerParameter parameter = GetParameter(name);
+        return parameter == null ||
+            parameter.type == AnimatorControllerParameterType.Int;
+    }
+
+    private void DetectParameterFromSelectedLayer()
+    {
+        if (animatorController == null ||
+            selectedLayerIndex < 0 ||
+            selectedLayerIndex >= animatorController.layers.Length)
+        {
             return;
         }
 
-        AnimatorControllerLayer layer = animatorController.layers[selectedLayerIndex];
-        AnimatorStateMachine stateMachine = layer.stateMachine;
+        AnimatorStateMachine stateMachine =
+            animatorController.layers[selectedLayerIndex].stateMachine;
         if (stateMachine == null)
         {
-            Debug.LogError($"El Layer '{layer.name}' no tiene una State Machine.");
+            parameterName = "";
             return;
         }
 
         foreach (ChildAnimatorState state in stateMachine.states)
         {
-            string estadoNombre = state.state.name;
-
-            if (estadoAnimaciones.TryGetValue(estadoNombre, out AnimationClip animacion))
+            foreach (AnimatorStateTransition transition
+                     in state.state.transitions)
             {
-                if (animacion != null)
+                foreach (AnimatorCondition condition
+                         in transition.conditions)
                 {
-                    // Reasignar nombre del estado según la animación
-                    string nuevoNombre = $"{animacion.name}";
-                    state.state.name = nuevoNombre;
-
-                    Debug.Log($"Nombre del estado actualizado: '{estadoNombre}' -> '{nuevoNombre}'");
+                    AnimatorControllerParameter parameter =
+                        GetParameter(condition.parameter);
+                    if (parameter != null &&
+                        parameter.type ==
+                            AnimatorControllerParameterType.Int)
+                    {
+                        parameterName = parameter.name;
+                        return;
+                    }
                 }
-                else
-                {
-                    Debug.LogWarning($"La animación asociada para el estado '{estadoNombre}' es nula.");
-                }
-            }
-            else
-            {
-                Debug.LogWarning($"No se encontró animación asociada para el estado: '{estadoNombre}'");
             }
         }
 
-        Debug.Log("Nombres de estados actualizados con éxito.");
+        parameterName = "";
     }
 
-    private void CrearSiguienteEstadoNumerado()
+    private void CreateNumberedState(int number)
     {
-        if (animatorController == null)
+        if (animatorController == null ||
+            selectedLayerIndex < 0 ||
+            selectedLayerIndex >= animatorController.layers.Length)
         {
-            Debug.LogError("Selecciona un Animator Controller.");
+            EditorUtility.DisplayDialog(
+                "Ints Creator",
+                "Selecciona un Animator Controller y un Layer válidos.",
+                "Aceptar");
             return;
         }
 
-        if (selectedLayerIndex < 0 || selectedLayerIndex >= animatorController.layers.Length)
-        {
-            Debug.LogError("Selecciona un Layer válido.");
-            return;
-        }
-
-        string layerName = animatorController.layers[selectedLayerIndex].name;
-        if (string.IsNullOrWhiteSpace(parameterName))
-        {
-            Debug.LogError("Introduce un nombre válido para el parámetro Int.");
-            return;
-        }
-
-        AnimatorControllerLayer layer = animatorController.layers[selectedLayerIndex];
+        AnimatorControllerLayer layer =
+            animatorController.layers[selectedLayerIndex];
         AnimatorStateMachine stateMachine = layer.stateMachine;
         if (stateMachine == null)
         {
-            Debug.LogError($"El Layer '{layerName}' no tiene una State Machine.");
+            EditorUtility.DisplayDialog(
+                "Ints Creator",
+                "El Layer seleccionado no tiene una State Machine.",
+                "Aceptar");
             return;
         }
 
-        // Crear el estado predeterminado si no existe
+        AnimatorControllerParameter intParameter =
+            GetParameter(parameterName);
+        if (intParameter != null &&
+            intParameter.type !=
+                AnimatorControllerParameterType.Int)
+        {
+            EditorUtility.DisplayDialog(
+                "Ints Creator",
+                "El nombre seleccionado pertenece a un parámetro que no es Int.",
+                "Aceptar");
+            return;
+        }
+
+        if (intParameter == null)
+        {
+            animatorController.AddParameter(
+                parameterName,
+                AnimatorControllerParameterType.Int);
+            intParameter = GetParameter(parameterName);
+        }
+
         AnimatorState defaultState = stateMachine.defaultState;
         if (defaultState == null)
         {
             defaultState = stateMachine.AddState("0");
         }
 
-        // Obtener o crear el parámetro de int
-        AnimatorControllerParameter intParameter = ObtenerOCrearParametroInt(animatorController, parameterName);
-        if (intParameter == null)
-        {
-            Debug.LogError($"Ya existe '{parameterName}' con un tipo distinto de Int.");
-            return;
-        }
-
-        // Encontrar el siguiente número disponible
-        int nextNumber = ObtenerSiguienteNumeroDisponible(stateMachine);
-
-        // Crear estado numerado y conectarlo al estado predeterminado
-        AnimatorState state = stateMachine.AddState(nextNumber.ToString());
+        AnimatorState state =
+            stateMachine.AddState(number.ToString());
         state.motion = defaultState.motion;
 
-        // Asignar valor específico al parámetro de int
-        intParameter.defaultInt = nextNumber;
+        AnimatorStateTransition forward =
+            defaultState.AddTransition(state);
+        forward.AddCondition(
+            AnimatorConditionMode.Equals,
+            number,
+            parameterName);
+        forward.duration = 0f;
+        forward.hasExitTime = false;
 
-        // Crear transición de ida al estado numerado desde el estado predeterminado
-        AnimatorStateTransition transitionIda = defaultState.AddTransition(state);
-        ConfigurarTransicionNumerada(transitionIda, nextNumber, parameterName);
-
-        // Crear transición de vuelta al estado predeterminado desde el estado numerado
-        AnimatorStateTransition transitionVuelta = state.AddTransition(defaultState);
-        ConfigurarTransicionNumerada1(transitionVuelta, nextNumber, parameterName);
+        AnimatorStateTransition backward =
+            state.AddTransition(defaultState);
+        backward.AddCondition(
+            AnimatorConditionMode.NotEqual,
+            number,
+            parameterName);
+        backward.duration = 0f;
+        backward.hasExitTime = false;
 
         EditorUtility.SetDirty(animatorController);
-        Debug.Log($"Estado numerado '{nextNumber}' creado en el Layer '{layerName}' con éxito.");
+        AssetDatabase.SaveAssets();
+
+        EditorUtility.DisplayDialog(
+            "Ints Creator",
+            "Se creó el estado " + number + " en el Layer '" +
+            layer.name + "'.",
+            "Aceptar");
     }
 
-    private void ConfigurarTransicionNumerada(AnimatorStateTransition transition, int number, string parameterName)
+    private int GetNextAvailableNumber(
+        AnimatorStateMachine stateMachine)
     {
-        transition.AddCondition(AnimatorConditionMode.Equals, number, parameterName);
-        transition.duration = 0f;
-    }
-        private void ConfigurarTransicionNumerada1(AnimatorStateTransition transition, int number, string parameterName)
-    {
-        transition.AddCondition(AnimatorConditionMode.NotEqual, number, parameterName);
-        transition.duration = 0f;
-    }
+        HashSet<int> usedNumbers = new HashSet<int>();
 
-    private int ObtenerSiguienteNumeroDisponible(AnimatorStateMachine stateMachine)
-    {
-        // Obtener el número más alto de estados numerados existentes
-        int nextNumber = 1;
-
-        HashSet<int> existingNumbers = new HashSet<int>();
-
-        foreach (ChildAnimatorState childState in stateMachine.states)
+        foreach (ChildAnimatorState childState
+                 in stateMachine.states)
         {
-            foreach (AnimatorStateTransition transition in childState.state.transitions)
+            int stateNumber;
+            if (int.TryParse(childState.state.name, out stateNumber))
             {
-                foreach (AnimatorCondition condition in transition.conditions)
+                usedNumbers.Add(stateNumber);
+            }
+
+            foreach (AnimatorStateTransition transition
+                     in childState.state.transitions)
+            {
+                foreach (AnimatorCondition condition
+                         in transition.conditions)
                 {
-                    if (condition.parameter == parameterName && condition.mode == AnimatorConditionMode.Equals)
+                    if (condition.parameter == parameterName &&
+                        condition.mode ==
+                            AnimatorConditionMode.Equals)
                     {
-                        existingNumbers.Add((int)condition.threshold);
+                        usedNumbers.Add((int)condition.threshold);
                     }
                 }
             }
         }
 
-        // Encontrar el siguiente número disponible
-        while (existingNumbers.Contains(nextNumber))
+        int nextNumber = 1;
+        while (usedNumbers.Contains(nextNumber))
         {
             nextNumber++;
         }
 
         return nextNumber;
     }
-    private void DetectarYAsignarParametro(AnimatorStateMachine stateMachine)
-    {
-        // Flag para indicar si se encontró un parámetro de tipo int
-        bool parametroIntEncontrado = false;
 
-        // Buscar un parámetro de tipo int en las transiciones
+    private void AssignAnimationNamesToStates(
+        AnimatorStateMachine stateMachine)
+    {
+        int renamed = 0;
         foreach (ChildAnimatorState state in stateMachine.states)
         {
-            foreach (AnimatorStateTransition transition in state.state.transitions)
+            AnimationClip animation =
+                state.state.motion as AnimationClip;
+            if (animation != null &&
+                state.state.name != animation.name)
             {
-                foreach (AnimatorCondition condition in transition.conditions)
-                {
-                    // Obtener el nombre del parámetro
-                    string paramName = condition.parameter;
-
-                    // Verificar si el parámetro existe en el controlador y es de tipo int
-                    if (paramName != null)
-                    {
-                        AnimatorControllerParameter[] parameters = animatorController.parameters;
-                        AnimatorControllerParameter matchingParam = System.Array.Find(parameters, p => p.name == paramName);
-
-                        if (matchingParam != null && matchingParam.type == AnimatorControllerParameterType.Int)
-                        {
-                            // Asignar el nombre del parámetro
-                            parameterName = paramName;
-                            parametroIntEncontrado = true;
-                            break;  // Salir del bucle si se encuentra un parámetro int
-                        }
-                    }
-                }
-
-                // Si ya se encontró un parámetro int, no es necesario seguir buscando
-                if (parametroIntEncontrado)
-                    break;
+                state.state.name = animation.name;
+                renamed++;
             }
         }
 
-        // Si no se detecta un parámetro de tipo int, borrar el nombre del parámetro
-        if (!parametroIntEncontrado)
-        {
-            parameterName = "";
-        }
-    }
-
-    private AnimatorControllerParameter ObtenerOCrearParametroInt(AnimatorController controller, string parameterName)
-    {
-        foreach (var parameter in controller.parameters)
-        {
-            if (parameter.name == parameterName)
-            {
-                return parameter.type == AnimatorControllerParameterType.Int
-                    ? parameter
-                    : null;
-            }
-        }
-
-        AnimatorControllerParameter intParameter = new AnimatorControllerParameter
-        {
-            type = AnimatorControllerParameterType.Int,
-            name = parameterName
-        };
-        controller.AddParameter(intParameter);
-        return intParameter;
+        EditorUtility.SetDirty(animatorController);
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog(
+            "Ints Creator",
+            renamed == 1
+                ? "Se renombró 1 estado."
+                : "Se renombraron " + renamed + " estados.",
+            "Aceptar");
     }
 }
-
-
-
-
-
-
