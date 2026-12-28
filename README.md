@@ -13,13 +13,13 @@ Los scripts deben colocarse dentro de una carpeta llamada `Editor` de un proyect
 Ventana principal organizada con:
 
 - Categorías para Animación, Parámetros, Editor y Ayuda.
+- Selector de idioma para Español, Inglés y Japonés.
 - Búsqueda por nombre, descripción, atajo o ruta de menú.
 - Tarjetas con acción directa, atajo y ubicación del menú.
 - Entradas jerárquicas en `M Unity Tools`.
 
 **Menus:**
 
-- `M <3 Menu/Tools Hub`
 - `M Unity Tools/Principal`
 - `M Unity Tools/Animación`
 - `M Unity Tools/Parámetros`
@@ -48,8 +48,6 @@ Funciones principales:
 
 **Menus:**
 
-- `M <3 Menu/Bool Creators/Main Menu Creation`
-- `M <3 Menu/Main Menu Creation`
 - `M Unity Tools/Bool Creators/Main Menu Creation`
 
 ### Parameters Generator
@@ -68,8 +66,6 @@ Funciones principales:
 
 **Menus:**
 
-- `M <3 Menu/Bool Creators/Parameters Generator`
-- `M <3 Menu/Parameters Generator`
 - `M Unity Tools/Bool Creators/Parameters Generator`
 
 ### Ints Creator
@@ -91,8 +87,6 @@ Funciones principales:
 
 **Menus:**
 
-- `M <3 Menu/Ints Creator/iNTS Creator`
-- `M <3 Menu/iNTS Creator`
 - `M Unity Tools/Ints Creator/iNTS Creator`
 
 ### FX To Menu Parameter
@@ -108,7 +102,7 @@ Funciones principales:
 - Evita agregar parámetros duplicados.
 - Permite quitar parámetros detectados antes de transferirlos.
 
-**Menu:** `Tools/FX To Menu Parameter`
+**Menu:** `M Unity Tools/Parámetros/FX To Menu Parameter`
 
 ### Create On/Off Animation
 
@@ -163,7 +157,7 @@ Funciones principales:
 - Recuerda si la detección está habilitada entre sesiones.
 - Se puede habilitar o deshabilitar desde el menú.
 
-**Menu:** `M <3 Menu/Folder Inspector Detection`
+**Menu:** `M Unity Tools/Editor/Folder Inspector Detection`
 
 ### Prevent Game View Focus
 

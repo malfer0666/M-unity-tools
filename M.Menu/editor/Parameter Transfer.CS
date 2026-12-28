@@ -12,7 +12,7 @@ public class AnimatorParameterTransfer : EditorWindow
     private readonly List<ParameterInfo> detectedParameters = new List<ParameterInfo>();
     private readonly List<string> parametersToTransfer = new List<string>();
 
-    [MenuItem("Tools/FX To Menu Parameter")]
+    [MenuItem("M Unity Tools/Parámetros/FX To Menu Parameter")]
     public static void ShowWindow()
     {
         EditorWindow.GetWindow<AnimatorParameterTransfer>("Animator Parameter Transfer");

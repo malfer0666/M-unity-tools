@@ -45,7 +45,7 @@ public static class FolderInspectorDetector
         lastClickedObject = clickedObject;
     }
 
-    [MenuItem("M <3 Menu/Folder Inspector Detection")]
+    [MenuItem("M Unity Tools/Editor/Folder Inspector Detection")]
     private static void ToggleClickDetection()
     {
         isClickDetectionEnabled = !isClickDetectionEnabled;
@@ -53,10 +53,10 @@ public static class FolderInspectorDetector
         Debug.Log($"[M Unity Tools] Folder inspector detection is {(isClickDetectionEnabled ? "enabled" : "disabled")}.");
     }
 
-    [MenuItem("M <3 Menu/Folder Inspector Detection", true)]
+    [MenuItem("M Unity Tools/Editor/Folder Inspector Detection", true)]
     private static bool ToggleClickDetectionValidate()
     {
-        Menu.SetChecked("M <3 Menu/Folder Inspector Detection", isClickDetectionEnabled);
+        Menu.SetChecked("M Unity Tools/Editor/Folder Inspector Detection", isClickDetectionEnabled);
         return true;
     }
 }

@@ -13,8 +13,6 @@ public class AnimatorControllerInspectorWindow : EditorWindow
     private const string SelectedControllerKey = "IntsCreator.SelectedAnimatorController";
     private const string SelectedParameterKey = "IntsCreator.SelectedParameter";
 
-    [MenuItem("M <3 Menu/Ints Creator/iNTS Creator", false, 200)]
-    [MenuItem("M <3 Menu/iNTS Creator", false, 201)]
     [MenuItem("M Unity Tools/Ints Creator/iNTS Creator", false, 201)]
     public static void ShowWindow()
     {

@@ -64,8 +64,6 @@ public class AnimationMenu : EditorWindow
         }
     }
 
-    [MenuItem("M <3 Menu/Main Menu Creation")]
-    [MenuItem("M <3 Menu/Bool Creators/Main Menu Creation", false, 301)]
     [MenuItem("M Unity Tools/Bool Creators/Main Menu Creation", false, 301)]
     public static void Init()
     {
@@ -476,8 +474,6 @@ public class ParametersGenerator : EditorWindow
 
     private const string ChangeParametersKey = "SelectedChangeParameters";
 
-    [MenuItem("M <3 Menu/Parameters Generator")]
-    [MenuItem("M <3 Menu/Bool Creators/Parameters Generator", false, 302)]
     [MenuItem("M Unity Tools/Bool Creators/Parameters Generator", false, 302)]
     public static void ShowWindow()
     {
